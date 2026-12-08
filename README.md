@@ -1,6 +1,6 @@
 # Inkline Journal
 
-Inkline Journal is a story-first writing platform built with React, JavaScript, Node.js, Express, and PostgreSQL. It is meant for people who want to share lived experiences in a quieter, more thoughtful space.
+Inkline Journal is a story-first writing platform rewritten in JavaScript with React, Node.js, Express, and PostgreSQL. It is meant for people who want to share lived experiences in a quieter, more thoughtful space.
 
 ## Core Features
 
