@@ -7,7 +7,7 @@ import { ScrollToTop } from "@/components/shared/ScrollToTop";
 import { AuthProvider } from "@/lib/use-auth";
 import "@/styles.css";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <ScrollToTop />

@@ -5,25 +5,13 @@ import {
   useEffect,
   useMemo,
   useState,
-  type ReactNode,
 } from "react";
 import { getSession, signIn, signOut, signUp } from "@/lib/api";
-import type { EmailSignupResult, User } from "@/lib/types";
 
-type AuthContextValue = {
-  user: User | null;
-  loading: boolean;
-  refreshSession: () => Promise<void>;
-  logInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (displayName: string, email: string, password: string) => Promise<EmailSignupResult>;
-  logOut: () => Promise<void>;
-  logInWithGoogle: () => void;
-};
+const AuthContext = createContext(undefined);
 
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const refreshSession = useCallback(async () => {
@@ -37,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, [refreshSession]);
 
-  const value = useMemo<AuthContextValue>(
+  const value = useMemo(
     () => ({
       user,
       loading,

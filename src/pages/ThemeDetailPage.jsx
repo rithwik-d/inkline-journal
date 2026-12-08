@@ -5,12 +5,11 @@ import { StoryCard } from "@/components/marketing/StoryCard";
 import { listThemeStories } from "@/lib/api";
 import { getThemeBySlug } from "@/lib/theme-catalog";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { StoryPreview } from "@/lib/types";
 
 export function ThemeDetailPage() {
   const { slug = "" } = useParams();
   const theme = getThemeBySlug(slug);
-  const [stories, setStories] = useState<StoryPreview[]>([]);
+  const [stories, setStories] = useState([]);
 
   usePageMeta(
     `${theme?.name ?? "Theme"} — Inkline Journal`,

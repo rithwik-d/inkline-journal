@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { MarketingLayout } from "@/components/marketing/MarketingLayout";
@@ -19,7 +19,7 @@ export function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
 
-  const mode = useMemo<"signin" | "signup">(
+  const mode = useMemo(
     () => (searchParams.get("mode") === "signup" ? "signup" : "signin"),
     [searchParams],
   );
@@ -42,7 +42,7 @@ export function AuthPage() {
     }
   }, [searchParams, email]);
 
-  async function handleEmail(event: FormEvent<HTMLFormElement>) {
+  async function handleEmail(event) {
     event.preventDefault();
     setBusy(true);
 

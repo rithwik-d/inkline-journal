@@ -1,27 +1,8 @@
-export type SeedAuthor = {
-  email: string;
-  displayName: string;
-  handle: string;
-  bio: string;
-};
-
-export type SeedStory = {
-  slug: string;
-  title: string;
-  dek: string;
-  body: string;
-  theme: string;
-  authorEmail: string;
-  contentWarning?: string;
-  isFeatured?: boolean;
-  publishedAt: string;
-};
-
-function body(...paragraphs: string[]) {
+function body(...paragraphs) {
   return paragraphs.join("\n\n");
 }
 
-export const seedAuthors: SeedAuthor[] = [
+export const seedAuthors = [
   {
     email: "amara.okafor@seed.inklinejournal.local",
     displayName: "Amara Okafor",
@@ -90,7 +71,7 @@ export const seedAuthors: SeedAuthor[] = [
   },
 ];
 
-export const seedStories: SeedStory[] = [
+export const seedStories = [
   {
     slug: "the-room-i-left-behind",
     title: "The Room I Left Behind",

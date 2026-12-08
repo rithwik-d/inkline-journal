@@ -5,19 +5,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import express, { type NextFunction, type Request, type Response } from "express";
+import express from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import nodemailer from "nodemailer";
-import { Pool, type PoolConfig, type QueryResultRow } from "pg";
-import { seedAuthors, seedStories, type SeedAuthor } from "./seed-public-stories.js";
-
-declare module "express-session" {
-  interface SessionData {
-    userId?: string;
-    oauthState?: string;
-  }
-}
+import { Pool } from "pg";
+import { seedAuthors, seedStories } from "./seed-public-stories.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,25 +31,7 @@ const SMTP_SECURE = readBooleanFlag(process.env.SMTP_SECURE, SMTP_PORT === 465);
 const EMAIL_VERIFICATION_TTL_HOURS = Number(process.env.EMAIL_VERIFY_TTL_HOURS || 24);
 const EMAIL_VERIFICATION_LAUNCH_AT = "2026-07-01T00:00:00.000Z";
 
-type StoryStatus = "draft" | "published" | "archived";
-type ThemeCatalogItem = {
-  slug: string;
-  name: string;
-  description: string;
-  longDescription: string;
-  gradientFrom: string;
-  gradientTo: string;
-  sortOrder: number;
-};
-
-type PromptCatalogItem = {
-  title: string;
-  body: string;
-  suggestedTheme: string | null;
-  tone: string | null;
-};
-
-const themeCatalog: ThemeCatalogItem[] = [
+const themeCatalog = [
   {
     slug: "grief",
     name: "Grief",
@@ -149,7 +124,7 @@ const themeCatalog: ThemeCatalogItem[] = [
   },
 ];
 
-const promptCatalog: PromptCatalogItem[] = [
+const promptCatalog = [
   {
     title: "A turning point",
     body: "Write about a moment that quietly changed the direction of your life.",
@@ -188,7 +163,7 @@ const promptCatalog: PromptCatalogItem[] = [
   },
 ];
 
-function readBooleanFlag(value: string | undefined, defaultValue = false) {
+function readBooleanFlag(value, defaultValue = false) {
   if (value === undefined) {
     return defaultValue;
   }
@@ -213,7 +188,7 @@ if (!hasConnectionString) {
   throw new Error("DATABASE_URL is required.");
 }
 
-const poolConfig: PoolConfig = {
+const poolConfig = {
   connectionString: process.env.DATABASE_URL,
 };
 
@@ -241,15 +216,15 @@ function isEmailPasswordSignUpAvailable() {
   return Boolean(smtpTransport && SMTP_FROM);
 }
 
-function wordCount(text: string) {
+function wordCount(text) {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-function readingTimeMinutes(text: string) {
+function readingTimeMinutes(text) {
   return Math.max(1, Math.round(wordCount(text) / 220));
 }
 
-function slugify(input: string) {
+function slugify(input) {
   return (
     input
       .toLowerCase()
@@ -260,7 +235,7 @@ function slugify(input: string) {
   );
 }
 
-function excerpt(text: string, maxLength = 180) {
+function excerpt(text, maxLength = 180) {
   const clean = text.trim();
   if (clean.length <= maxLength) {
     return clean;
@@ -268,7 +243,7 @@ function excerpt(text: string, maxLength = 180) {
   return `${clean.slice(0, maxLength).trim()}…`;
 }
 
-function escapeHtml(value: string) {
+function escapeHtml(value) {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -277,7 +252,7 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
-function formatCount(value: number) {
+function formatCount(value) {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
@@ -287,11 +262,11 @@ function buildThemeMap() {
 
 const themeMap = buildThemeMap();
 
-async function ensureSeedUser(author: SeedAuthor) {
+async function ensureSeedUser(author) {
   const existing = await findUserByEmail(author.email);
 
   if (existing) {
-    return queryOne<UserRow>(
+    return queryOne(
       `
         UPDATE journal_users
         SET display_name = $2,
@@ -307,7 +282,7 @@ async function ensureSeedUser(author: SeedAuthor) {
   }
 
   const handle = await buildUniqueHandle(author.handle || author.displayName);
-  return queryOne<UserRow>(
+  return queryOne(
     `
       INSERT INTO journal_users (email, email_verified, email_verified_at, display_name, handle, bio)
       VALUES (lower($1), true, now(), $2, $3, $4)
@@ -318,7 +293,7 @@ async function ensureSeedUser(author: SeedAuthor) {
 }
 
 async function seedPublicStories() {
-  const authorIds = new Map<string, string>();
+  const authorIds = new Map();
 
   for (const author of seedAuthors) {
     const user = await ensureSeedUser(author);
@@ -571,7 +546,7 @@ async function initializeDatabase() {
     );
   }
 
-  const promptCountResult = await pool.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM prompts`);
+  const promptCountResult = await pool.query(`SELECT COUNT(*)::text AS count FROM prompts`);
   if (Number(promptCountResult.rows[0]?.count ?? 0) === 0) {
     for (const prompt of promptCatalog) {
       await pool.query(
@@ -589,48 +564,7 @@ async function initializeDatabase() {
 
 const dbReadyPromise = initializeDatabase();
 
-type UserRow = {
-  id: string;
-  email: string;
-  password_hash: string | null;
-  email_verified: boolean;
-  email_verified_at: string | null;
-  display_name: string;
-  handle: string;
-  bio: string | null;
-  google_id: string | null;
-  avatar_url: string | null;
-};
-
-type StoryRow = {
-  id: string;
-  slug: string;
-  title: string;
-  dek: string;
-  body: string;
-  theme: string | null;
-  content_warning: string | null;
-  allow_comments: boolean;
-  status: StoryStatus;
-  prompt_id: string | null;
-  word_count: number;
-  reading_time_minutes: number;
-  is_featured: boolean;
-  published_at: string | null;
-  created_at: string;
-  updated_at: string;
-  author_id: string;
-  display_name?: string;
-  handle?: string;
-  avatar_url?: string | null;
-  theme_name?: string | null;
-  gradient_from?: string | null;
-  gradient_to?: string | null;
-  comments_count?: string | number;
-  is_saved?: boolean;
-};
-
-function userToResponse(user: UserRow) {
+function userToResponse(user) {
   return {
     id: user.id,
     email: user.email,
@@ -642,7 +576,7 @@ function userToResponse(user: UserRow) {
   };
 }
 
-function storyToPreview(row: StoryRow) {
+function storyToPreview(row) {
   return {
     id: row.id,
     slug: row.slug,
@@ -659,14 +593,14 @@ function storyToPreview(row: StoryRow) {
     coverGradient: [
       row.gradient_from ?? themeMap.get(row.theme ?? "")?.gradientFrom ?? "#F5E6D3",
       row.gradient_to ?? themeMap.get(row.theme ?? "")?.gradientTo ?? "#C2654A",
-    ] as [string, string],
+    ],
     contentWarning: row.content_warning,
     isSaved: Boolean(row.is_saved),
-    source: "real" as const,
+    source: "real",
   };
 }
 
-function storyToListItem(row: StoryRow) {
+function storyToListItem(row) {
   return {
     id: row.id,
     slug: row.slug,
@@ -681,35 +615,35 @@ function storyToListItem(row: StoryRow) {
     coverGradient: [
       row.gradient_from ?? themeMap.get(row.theme ?? "")?.gradientFrom ?? "#F5E6D3",
       row.gradient_to ?? themeMap.get(row.theme ?? "")?.gradientTo ?? "#C2654A",
-    ] as [string, string],
+    ],
     allowComments: row.allow_comments,
     commentsCount: Number(row.comments_count ?? 0),
   };
 }
 
-async function queryOne<T extends QueryResultRow>(sql: string, params: unknown[] = []) {
-  const result = await pool.query<T>(sql, params);
+async function queryOne(sql, params = []) {
+  const result = await pool.query(sql, params);
   return result.rows[0] ?? null;
 }
 
-async function queryAll<T extends QueryResultRow>(sql: string, params: unknown[] = []) {
-  const result = await pool.query<T>(sql, params);
+async function queryAll(sql, params = []) {
+  const result = await pool.query(sql, params);
   return result.rows;
 }
 
-async function findUserById(userId: string) {
-  return queryOne<UserRow>(`SELECT * FROM journal_users WHERE id = $1`, [userId]);
+async function findUserById(userId) {
+  return queryOne(`SELECT * FROM journal_users WHERE id = $1`, [userId]);
 }
 
-async function findUserByEmail(email: string) {
-  return queryOne<UserRow>(`SELECT * FROM journal_users WHERE lower(email) = lower($1)`, [email]);
+async function findUserByEmail(email) {
+  return queryOne(`SELECT * FROM journal_users WHERE lower(email) = lower($1)`, [email]);
 }
 
-async function findUserByGoogleId(googleId: string) {
-  return queryOne<UserRow>(`SELECT * FROM journal_users WHERE google_id = $1`, [googleId]);
+async function findUserByGoogleId(googleId) {
+  return queryOne(`SELECT * FROM journal_users WHERE google_id = $1`, [googleId]);
 }
 
-async function buildUniqueHandle(seed: string) {
+async function buildUniqueHandle(seed) {
   const base = (seed || "writer")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "")
@@ -727,7 +661,7 @@ async function buildUniqueHandle(seed: string) {
   return attempt;
 }
 
-async function buildUniquePublishedSlug(title: string, storyId: string) {
+async function buildUniquePublishedSlug(title, storyId) {
   const base = slugify(title);
   let attempt = `${base}-${storyId.slice(0, 6)}`;
   let counter = 1;
@@ -740,17 +674,17 @@ async function buildUniquePublishedSlug(title: string, storyId: string) {
   return attempt;
 }
 
-function hashEmailVerificationToken(token: string) {
+function hashEmailVerificationToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-function buildEmailVerificationUrl(token: string) {
+function buildEmailVerificationUrl(token) {
   const url = new URL("/api/auth/verify-email", APP_BASE_URL);
   url.searchParams.set("token", token);
   return url.toString();
 }
 
-async function issueEmailVerificationToken(userId: string) {
+async function issueEmailVerificationToken(userId) {
   const rawToken = crypto.randomBytes(32).toString("hex");
   const tokenHash = hashEmailVerificationToken(rawToken);
 
@@ -773,7 +707,7 @@ async function issueEmailVerificationToken(userId: string) {
   return rawToken;
 }
 
-async function sendEmailVerificationEmail(user: UserRow, token: string) {
+async function sendEmailVerificationEmail(user, token) {
   if (!smtpTransport || !SMTP_FROM) {
     throw new Error("Email signup is not available until SMTP delivery is configured.");
   }
@@ -812,10 +746,10 @@ async function sendEmailVerificationEmail(user: UserRow, token: string) {
   });
 }
 
-async function createUserWithPassword(email: string, displayName: string, password: string) {
+async function createUserWithPassword(email, displayName, password) {
   const handle = await buildUniqueHandle(displayName || email.split("@")[0] || "writer");
   const passwordHash = await bcrypt.hash(password, 12);
-  return queryOne<UserRow>(
+  return queryOne(
     `
       INSERT INTO journal_users (email, password_hash, email_verified, display_name, handle)
       VALUES (lower($1), $2, false, $3, $4)
@@ -825,9 +759,9 @@ async function createUserWithPassword(email: string, displayName: string, passwo
   );
 }
 
-async function createGoogleUser(email: string, displayName: string, googleId: string, avatarUrl: string | null) {
+async function createGoogleUser(email, displayName, googleId, avatarUrl) {
   const handle = await buildUniqueHandle(displayName || email.split("@")[0] || "writer");
-  return queryOne<UserRow>(
+  return queryOne(
     `
       INSERT INTO journal_users (email, email_verified, email_verified_at, display_name, handle, google_id, avatar_url)
       VALUES (lower($1), true, now(), $2, $3, $4, $5)
@@ -837,8 +771,8 @@ async function createGoogleUser(email: string, displayName: string, googleId: st
   );
 }
 
-async function updateGoogleUser(userId: string, displayName: string, avatarUrl: string | null) {
-  return queryOne<UserRow>(
+async function updateGoogleUser(userId, displayName, avatarUrl) {
+  return queryOne(
     `
       UPDATE journal_users
       SET display_name = $1, avatar_url = $2, updated_at = now()
@@ -849,8 +783,8 @@ async function updateGoogleUser(userId: string, displayName: string, avatarUrl: 
   );
 }
 
-async function linkGoogleAccount(userId: string, googleId: string, displayName: string, avatarUrl: string | null) {
-  return queryOne<UserRow>(
+async function linkGoogleAccount(userId, googleId, displayName, avatarUrl) {
+  return queryOne(
     `
       UPDATE journal_users
       SET google_id = $1, email_verified = true, email_verified_at = COALESCE(email_verified_at, now()), display_name = $2, avatar_url = $3, updated_at = now()
@@ -861,7 +795,7 @@ async function linkGoogleAccount(userId: string, googleId: string, displayName: 
   );
 }
 
-async function getCurrentUser(req: Request) {
+async function getCurrentUser(req) {
   if (!req.session.userId) {
     return null;
   }
@@ -869,11 +803,11 @@ async function getCurrentUser(req: Request) {
   return findUserById(req.session.userId);
 }
 
-function assertString(value: unknown, fallback = "") {
+function assertString(value, fallback = "") {
   return typeof value === "string" ? value : fallback;
 }
 
-function requireAuth(req: Request, res: Response, next: NextFunction) {
+function requireAuth(req, res, next) {
   if (!req.session.userId) {
     return res.status(401).json({ message: "Sign in to continue." });
   }
@@ -881,7 +815,7 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   return next();
 }
 
-function sanitizeStoryInput(payload: Record<string, unknown>) {
+function sanitizeStoryInput(payload) {
   return {
     title: assertString(payload.title).trim().slice(0, 180),
     dek: assertString(payload.dek).trim().slice(0, 220),
@@ -892,7 +826,7 @@ function sanitizeStoryInput(payload: Record<string, unknown>) {
   };
 }
 
-function validatePublishableStory(input: ReturnType<typeof sanitizeStoryInput>) {
+function validatePublishableStory(input) {
   if (!input.title) {
     return "Add a title before publishing.";
   }
@@ -904,8 +838,8 @@ function validatePublishableStory(input: ReturnType<typeof sanitizeStoryInput>) 
   return null;
 }
 
-async function getStoryForEditor(storyId: string, authorId: string) {
-  return queryOne<StoryRow>(
+async function getStoryForEditor(storyId, authorId) {
+  return queryOne(
     `
       SELECT stories.*, themes.name AS theme_name, themes.gradient_from, themes.gradient_to
       FROM stories
@@ -916,8 +850,8 @@ async function getStoryForEditor(storyId: string, authorId: string) {
   );
 }
 
-async function getStoryBySlug(slug: string, currentUserId: string | undefined) {
-  return queryOne<StoryRow>(
+async function getStoryBySlug(slug, currentUserId) {
+  return queryOne(
     `
       SELECT
         stories.*,
@@ -942,8 +876,8 @@ async function getStoryBySlug(slug: string, currentUserId: string | undefined) {
   );
 }
 
-async function getPublishedStoryPreviews(limit = 12, currentUserId?: string) {
-  return queryAll<StoryRow>(
+async function getPublishedStoryPreviews(limit = 12, currentUserId) {
+  return queryAll(
     `
       SELECT
         stories.*,
@@ -970,8 +904,8 @@ async function getPublishedStoryPreviews(limit = 12, currentUserId?: string) {
   );
 }
 
-async function getPublishedThemeStories(themeSlug: string, currentUserId?: string) {
-  return queryAll<StoryRow>(
+async function getPublishedThemeStories(themeSlug, currentUserId) {
+  return queryAll(
     `
       SELECT
         stories.*,
@@ -997,8 +931,8 @@ async function getPublishedThemeStories(themeSlug: string, currentUserId?: strin
   );
 }
 
-async function getRelatedStories(themeSlug: string, storyId: string) {
-  return queryAll<StoryRow>(
+async function getRelatedStories(themeSlug, storyId) {
+  return queryAll(
     `
       SELECT
         stories.*,
@@ -1019,16 +953,8 @@ async function getRelatedStories(themeSlug: string, storyId: string) {
   );
 }
 
-async function getStoryComments(storyId: string, currentUserId?: string, storyAuthorId?: string) {
-  const rows = await queryAll<{
-    id: string;
-    body: string;
-    created_at: string;
-    user_id: string;
-    display_name: string;
-    handle: string;
-    avatar_url: string | null;
-  }>(
+async function getStoryComments(storyId, currentUserId, storyAuthorId) {
+  const rows = await queryAll(
     `
       SELECT comments.id, comments.body, comments.created_at, comments.user_id, journal_users.display_name, journal_users.handle, journal_users.avatar_url
       FROM comments
@@ -1054,16 +980,7 @@ async function getStoryComments(storyId: string, currentUserId?: string, storyAu
 }
 
 async function listThemesWithCounts() {
-  return queryAll<{
-    slug: string;
-    name: string;
-    description: string;
-    long_description: string;
-    gradient_from: string;
-    gradient_to: string;
-    sort_order: number;
-    count: string;
-  }>(
+  return queryAll(
     `
       SELECT
         themes.*,
@@ -1079,17 +996,11 @@ async function listThemesWithCounts() {
 }
 
 async function listPromptsFromDb() {
-  return queryAll<{
-    id: string;
-    title: string;
-    body: string;
-    suggested_theme: string | null;
-    tone: string | null;
-  }>(`SELECT * FROM prompts ORDER BY created_at ASC`);
+  return queryAll(`SELECT * FROM prompts ORDER BY created_at ASC`);
 }
 
-async function getDashboardDataForUser(userId: string) {
-  const stories = await queryAll<StoryRow>(
+async function getDashboardDataForUser(userId) {
+  const stories = await queryAll(
     `
       SELECT
         stories.*,
@@ -1134,8 +1045,8 @@ async function getDashboardDataForUser(userId: string) {
   };
 }
 
-async function listStoriesForUser(userId: string, status: StoryStatus) {
-  const rows = await queryAll<StoryRow>(
+async function listStoriesForUser(userId, status) {
+  const rows = await queryAll(
     `
       SELECT
         stories.*,
@@ -1160,8 +1071,8 @@ async function listStoriesForUser(userId: string, status: StoryStatus) {
 
 async function getPublicStats() {
   const [storyCountRow, writersRow, themeCountRow, readingMinutesRow] = await Promise.all([
-    queryOne<{ count: string }>(`SELECT COUNT(*)::text AS count FROM stories WHERE status = 'published'`),
-    queryOne<{ count: string }>(
+    queryOne(`SELECT COUNT(*)::text AS count FROM stories WHERE status = 'published'`),
+    queryOne(
       `
         SELECT COUNT(DISTINCT author_id)::text AS count
         FROM stories
@@ -1169,14 +1080,14 @@ async function getPublicStats() {
           AND published_at >= now() - interval '7 days'
       `,
     ),
-    queryOne<{ count: string }>(
+    queryOne(
       `
         SELECT COUNT(DISTINCT theme)::text AS count
         FROM stories
         WHERE status = 'published' AND theme IS NOT NULL
       `,
     ),
-    queryOne<{ count: string }>(
+    queryOne(
       `SELECT COALESCE(SUM(reading_time_minutes), 0)::text AS count FROM stories WHERE status = 'published'`,
     ),
   ]);
@@ -1194,8 +1105,8 @@ async function getPublicStats() {
   ];
 }
 
-async function createNotificationForComment(storyId: string, actorId: string, message: string) {
-  const story = await queryOne<{ author_id: string }>(`SELECT author_id FROM stories WHERE id = $1`, [storyId]);
+async function createNotificationForComment(storyId, actorId, message) {
+  const story = await queryOne(`SELECT author_id FROM stories WHERE id = $1`, [storyId]);
   if (!story || story.author_id === actorId) {
     return;
   }
@@ -1209,7 +1120,7 @@ async function createNotificationForComment(storyId: string, actorId: string, me
   );
 }
 
-function buildGoogleAuthUrl(state: string) {
+function buildGoogleAuthUrl(state) {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
@@ -1223,7 +1134,7 @@ function buildGoogleAuthUrl(state: string) {
   return url.toString();
 }
 
-async function exchangeGoogleCodeForToken(code: string) {
+async function exchangeGoogleCodeForToken(code) {
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: {
@@ -1242,10 +1153,10 @@ async function exchangeGoogleCodeForToken(code: string) {
     throw new Error(`Google token exchange failed with status ${response.status}`);
   }
 
-  return response.json() as Promise<{ access_token: string }>;
+  return response.json();
 }
 
-async function fetchGoogleProfile(accessToken: string) {
+async function fetchGoogleProfile(accessToken) {
   const response = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -1256,20 +1167,14 @@ async function fetchGoogleProfile(accessToken: string) {
     throw new Error(`Google profile lookup failed with status ${response.status}`);
   }
 
-  return response.json() as Promise<{
-    email?: string;
-    email_verified?: boolean;
-    sub?: string;
-    name?: string;
-    picture?: string;
-  }>;
+  return response.json();
 }
 
-function authRedirect(path: string) {
+function authRedirect(path) {
   return `${CLIENT_BASE_URL}${path}`;
 }
 
-function authRedirectWithEmail(path: string, email?: string) {
+function authRedirectWithEmail(path, email) {
   const url = new URL(path, CLIENT_BASE_URL);
   if (email) {
     url.searchParams.set("email", email);
@@ -1277,7 +1182,7 @@ function authRedirectWithEmail(path: string, email?: string) {
   return url.toString();
 }
 
-async function markUserEmailVerified(userId: string) {
+async function markUserEmailVerified(userId) {
   await pool.query(
     `
       UPDATE journal_users
@@ -1288,17 +1193,9 @@ async function markUserEmailVerified(userId: string) {
   );
 }
 
-async function consumeEmailVerificationToken(rawToken: string) {
+async function consumeEmailVerificationToken(rawToken) {
   const tokenHash = hashEmailVerificationToken(rawToken);
-  return queryOne<{
-    id: string;
-    user_id: string;
-    email: string;
-    display_name: string;
-    expired: boolean;
-    already_used: boolean;
-    already_verified: boolean;
-  }>(
+  return queryOne(
     `
       SELECT
         email_verification_tokens.id,
@@ -1316,7 +1213,7 @@ async function consumeEmailVerificationToken(rawToken: string) {
   );
 }
 
-function beginGoogleAuth(req: Request, res: Response) {
+function beginGoogleAuth(req, res) {
   if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
     return res.redirect(authRedirect("/auth?error=google_not_configured"));
   }
@@ -1326,7 +1223,7 @@ function beginGoogleAuth(req: Request, res: Response) {
   res.redirect(buildGoogleAuthUrl(state));
 }
 
-async function finishGoogleAuth(req: Request, res: Response, next: NextFunction) {
+async function finishGoogleAuth(req, res, next) {
   try {
     const returnedState = assertString(req.query.state);
     const storedState = req.session.oauthState ?? "";
@@ -1699,7 +1596,7 @@ app.post("/api/public/stories/:slug/comments", requireAuth, async (req, res, nex
       [story.id, req.session.userId, body.slice(0, 2000)],
     );
 
-    const currentUser = await findUserById(req.session.userId!);
+    const currentUser = await findUserById(req.session.userId);
     if (currentUser) {
       await createNotificationForComment(
         story.id,
@@ -1718,7 +1615,7 @@ app.post("/api/public/stories/:slug/comments", requireAuth, async (req, res, nex
 app.delete("/api/comments/:id", requireAuth, async (req, res, next) => {
   try {
     const commentId = assertString(req.params.id);
-    const comment = await queryOne<{ id: string; user_id: string; story_id: string }>(
+    const comment = await queryOne(
       `SELECT id, user_id, story_id FROM comments WHERE id = $1`,
       [commentId],
     );
@@ -1727,7 +1624,7 @@ app.delete("/api/comments/:id", requireAuth, async (req, res, next) => {
       return res.status(404).json({ message: "Comment not found." });
     }
 
-    const story = await queryOne<{ author_id: string }>(`SELECT author_id FROM stories WHERE id = $1`, [comment.story_id]);
+    const story = await queryOne(`SELECT author_id FROM stories WHERE id = $1`, [comment.story_id]);
     const canDelete = comment.user_id === req.session.userId || story?.author_id === req.session.userId;
 
     if (!canDelete) {
@@ -1743,7 +1640,7 @@ app.delete("/api/comments/:id", requireAuth, async (req, res, next) => {
 
 app.get("/api/app/dashboard", requireAuth, async (req, res, next) => {
   try {
-    const data = await getDashboardDataForUser(req.session.userId!);
+    const data = await getDashboardDataForUser(req.session.userId);
     res.json(data);
   } catch (error) {
     next(error);
@@ -1752,12 +1649,12 @@ app.get("/api/app/dashboard", requireAuth, async (req, res, next) => {
 
 app.get("/api/stories", requireAuth, async (req, res, next) => {
   try {
-    const status = assertString(req.query.status, "draft") as StoryStatus;
+    const status = assertString(req.query.status, "draft");
     if (!["draft", "published", "archived"].includes(status)) {
       return res.status(400).json({ message: "Invalid story status." });
     }
 
-    const stories = await listStoriesForUser(req.session.userId!, status);
+    const stories = await listStoriesForUser(req.session.userId, status);
     res.json({ stories });
   } catch (error) {
     next(error);
@@ -1767,22 +1664,16 @@ app.get("/api/stories", requireAuth, async (req, res, next) => {
 app.post("/api/stories", requireAuth, async (req, res, next) => {
   try {
     const promptId = assertString(req.body.promptId).trim() || null;
-    let prompt:
-      | {
-          id: string;
-          title: string;
-          suggested_theme: string | null;
-        }
-      | null = null;
+    let prompt = null;
 
     if (promptId) {
-      prompt = await queryOne<{ id: string; title: string; suggested_theme: string | null }>(
+      prompt = await queryOne(
         `SELECT id, title, suggested_theme FROM prompts WHERE id = $1`,
         [promptId],
       );
     }
 
-    const story = await queryOne<{ id: string }>(
+    const story = await queryOne(
       `
         INSERT INTO stories (
           author_id, slug, title, dek, body, theme, content_warning, allow_comments, status, prompt_id, word_count, reading_time_minutes
@@ -1808,14 +1699,14 @@ app.post("/api/stories", requireAuth, async (req, res, next) => {
 app.get("/api/stories/:id", requireAuth, async (req, res, next) => {
   try {
     const storyId = assertString(req.params.id);
-    const story = await getStoryForEditor(storyId, req.session.userId!);
+    const story = await getStoryForEditor(storyId, req.session.userId);
     if (!story) {
       return res.status(404).json({ message: "Story not found." });
     }
 
-    let prompt: { id: string; title: string; body: string; suggested_theme: string | null; tone: string | null } | null = null;
+    let prompt = null;
     if (story.prompt_id) {
-      prompt = await queryOne<{ id: string; title: string; body: string; suggested_theme: string | null; tone: string | null }>(
+      prompt = await queryOne(
         `SELECT id, title, body, suggested_theme, tone FROM prompts WHERE id = $1`,
         [story.prompt_id],
       );
@@ -1855,16 +1746,16 @@ app.get("/api/stories/:id", requireAuth, async (req, res, next) => {
 app.patch("/api/stories/:id", requireAuth, async (req, res, next) => {
   try {
     const storyId = assertString(req.params.id);
-    const existing = await getStoryForEditor(storyId, req.session.userId!);
+    const existing = await getStoryForEditor(storyId, req.session.userId);
     if (!existing) {
       return res.status(404).json({ message: "Story not found." });
     }
 
-    const input = sanitizeStoryInput(req.body as Record<string, unknown>);
+    const input = sanitizeStoryInput(req.body);
     const wc = wordCount(input.body);
     const rt = readingTimeMinutes(input.body);
 
-    const story = await queryOne<StoryRow>(
+    const story = await queryOne(
       `
         UPDATE stories
         SET
@@ -1896,19 +1787,19 @@ app.patch("/api/stories/:id", requireAuth, async (req, res, next) => {
 
     res.json({
       story: {
-        id: story!.id,
-        slug: story!.slug,
-        title: story!.title,
-        dek: story!.dek,
-        body: story!.body,
-        theme: story!.theme,
-        contentWarning: story!.content_warning,
-        allowComments: story!.allow_comments,
-        status: story!.status,
-        wordCount: story!.word_count,
-        readingTimeMinutes: story!.reading_time_minutes,
-        updatedAt: story!.updated_at,
-        publishedAt: story!.published_at,
+        id: story.id,
+        slug: story.slug,
+        title: story.title,
+        dek: story.dek,
+        body: story.body,
+        theme: story.theme,
+        contentWarning: story.content_warning,
+        allowComments: story.allow_comments,
+        status: story.status,
+        wordCount: story.word_count,
+        readingTimeMinutes: story.reading_time_minutes,
+        updatedAt: story.updated_at,
+        publishedAt: story.published_at,
         prompt: null,
       },
     });
@@ -1920,7 +1811,7 @@ app.patch("/api/stories/:id", requireAuth, async (req, res, next) => {
 app.post("/api/stories/:id/publish", requireAuth, async (req, res, next) => {
   try {
     const storyId = assertString(req.params.id);
-    const story = await getStoryForEditor(storyId, req.session.userId!);
+    const story = await getStoryForEditor(storyId, req.session.userId);
     if (!story) {
       return res.status(404).json({ message: "Story not found." });
     }
@@ -1938,7 +1829,7 @@ app.post("/api/stories/:id/publish", requireAuth, async (req, res, next) => {
     }
 
     const uniqueSlug = await buildUniquePublishedSlug(story.title, story.id);
-    const updated = await queryOne<StoryRow>(
+    const updated = await queryOne(
       `
         UPDATE stories
         SET
@@ -1954,19 +1845,19 @@ app.post("/api/stories/:id/publish", requireAuth, async (req, res, next) => {
 
     res.json({
       story: {
-        id: updated!.id,
-        slug: updated!.slug,
-        title: updated!.title,
-        dek: updated!.dek,
-        body: updated!.body,
-        theme: updated!.theme,
-        contentWarning: updated!.content_warning,
-        allowComments: updated!.allow_comments,
-        status: updated!.status,
-        wordCount: updated!.word_count,
-        readingTimeMinutes: updated!.reading_time_minutes,
-        updatedAt: updated!.updated_at,
-        publishedAt: updated!.published_at,
+        id: updated.id,
+        slug: updated.slug,
+        title: updated.title,
+        dek: updated.dek,
+        body: updated.body,
+        theme: updated.theme,
+        contentWarning: updated.content_warning,
+        allowComments: updated.allow_comments,
+        status: updated.status,
+        wordCount: updated.word_count,
+        readingTimeMinutes: updated.reading_time_minutes,
+        updatedAt: updated.updated_at,
+        publishedAt: updated.published_at,
         prompt: null,
       },
     });
@@ -1978,7 +1869,7 @@ app.post("/api/stories/:id/publish", requireAuth, async (req, res, next) => {
 app.post("/api/stories/:id/archive", requireAuth, async (req, res, next) => {
   try {
     const storyId = assertString(req.params.id);
-    const updated = await queryOne<StoryRow>(
+    const updated = await queryOne(
       `
         UPDATE stories
         SET status = 'archived', published_at = null, updated_at = now()
@@ -2018,7 +1909,7 @@ app.post("/api/stories/:id/archive", requireAuth, async (req, res, next) => {
 app.post("/api/stories/:id/restore", requireAuth, async (req, res, next) => {
   try {
     const storyId = assertString(req.params.id);
-    const updated = await queryOne<StoryRow>(
+    const updated = await queryOne(
       `
         UPDATE stories
         SET status = 'draft', updated_at = now()
@@ -2067,7 +1958,7 @@ app.delete("/api/stories/:id", requireAuth, async (req, res, next) => {
 
 app.get("/api/app/reading-list", requireAuth, async (req, res, next) => {
   try {
-    const rows = await queryAll<StoryRow>(
+    const rows = await queryAll(
       `
         SELECT
           stories.*,
@@ -2097,7 +1988,7 @@ app.get("/api/app/reading-list", requireAuth, async (req, res, next) => {
 app.post("/api/app/reading-list", requireAuth, async (req, res, next) => {
   try {
     const storyId = assertString(req.body.storyId).trim();
-    const story = await queryOne<{ id: string }>(`SELECT id FROM stories WHERE id = $1 AND status = 'published'`, [storyId]);
+    const story = await queryOne(`SELECT id FROM stories WHERE id = $1 AND status = 'published'`, [storyId]);
     if (!story) {
       return res.status(404).json({ message: "Story not found." });
     }
@@ -2128,16 +2019,7 @@ app.delete("/api/app/reading-list/:storyId", requireAuth, async (req, res, next)
 
 app.get("/api/app/notifications", requireAuth, async (req, res, next) => {
   try {
-    const rows = await queryAll<{
-      id: string;
-      story_id: string;
-      story_title: string;
-      story_slug: string;
-      message: string;
-      created_at: string;
-      read_at: string | null;
-      actor_name: string;
-    }>(
+    const rows = await queryAll(
       `
         SELECT
           notifications.id,
@@ -2160,7 +2042,7 @@ app.get("/api/app/notifications", requireAuth, async (req, res, next) => {
     res.json({
       notifications: rows.map((row) => ({
         id: row.id,
-        type: "comment" as const,
+        type: "comment",
         storyId: row.story_id,
         storySlug: row.story_slug,
         storyTitle: row.story_title,
@@ -2186,7 +2068,7 @@ app.post("/api/app/notifications/read", requireAuth, async (req, res, next) => {
 
 app.get("/api/app/profile", requireAuth, async (req, res, next) => {
   try {
-    const user = await findUserById(req.session.userId!);
+    const user = await findUserById(req.session.userId);
     if (!user) {
       return res.status(404).json({ message: "User not found." });
     }
@@ -2205,7 +2087,7 @@ app.patch("/api/app/profile", requireAuth, async (req, res, next) => {
       return res.status(400).json({ message: "Display name is required." });
     }
 
-    const user = await queryOne<UserRow>(
+    const user = await queryOne(
       `
         UPDATE journal_users
         SET display_name = $1, bio = $2, updated_at = now()
@@ -2222,15 +2104,10 @@ app.patch("/api/app/profile", requireAuth, async (req, res, next) => {
 });
 
 if (isProduction) {
-  const clientPathCandidates = [
-    path.resolve(__dirname, "../../client"),
-    path.resolve(__dirname, "../client"),
-    path.resolve(process.cwd(), "dist/client"),
-  ];
-  const clientPath = clientPathCandidates.find((candidate) => fs.existsSync(candidate));
-  const indexPath = clientPath ? path.join(clientPath, "index.html") : null;
+  const clientPath = path.resolve(__dirname, "../dist/client");
+  const indexPath = path.join(clientPath, "index.html");
 
-  if (clientPath && indexPath && fs.existsSync(indexPath)) {
+  if (fs.existsSync(indexPath)) {
     app.use(express.static(clientPath));
     app.get(/^(?!\/api\/).*/, (req, res, next) => {
       if (req.path.startsWith("/api/")) {
@@ -2242,7 +2119,7 @@ if (isProduction) {
   }
 }
 
-app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+app.use((error, _req, res, _next) => {
   console.error(error);
   res.status(500).json({
     message: error instanceof Error ? error.message : "Something went wrong.",

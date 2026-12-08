@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
@@ -6,7 +5,6 @@ import { toast } from "sonner";
 import { archiveStory, getEditorStory, listThemes, publishStory, restoreStory, updateStory } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { StoryEditor, Theme } from "@/lib/types";
 
 const contentWarnings = [
   { value: "", label: "None" },
@@ -21,9 +19,9 @@ const contentWarnings = [
 export function EditorPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const [story, setStory] = useState<StoryEditor | null>(null);
-  const [themes, setThemes] = useState<Theme[]>([]);
-  const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
+  const [story, setStory] = useState(null);
+  const [themes, setThemes] = useState([]);
+  const [saving, setSaving] = useState("idle");
   const [dirty, setDirty] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [initialLoadComplete, setInitialLoadComplete] = useState(false);
@@ -253,7 +251,7 @@ export function EditorPage() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children }) {
   return (
     <section>
       <div className="eyebrow mb-3">{title}</div>

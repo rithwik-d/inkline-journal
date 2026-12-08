@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
 import { MarketingLayout } from "./MarketingLayout";
 
-export function SimplePage({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
+export function SimplePage({ eyebrow, title, children }) {
   return (
     <MarketingLayout>
       <section className="mx-auto max-w-3xl px-6 pt-20 pb-24">

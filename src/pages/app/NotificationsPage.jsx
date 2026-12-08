@@ -4,12 +4,11 @@ import { toast } from "sonner";
 import { listNotifications, markNotificationsRead } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { NotificationItem } from "@/lib/types";
 
 export function NotificationsPage() {
   usePageMeta("Notifications — Inkline Journal");
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
     listNotifications()

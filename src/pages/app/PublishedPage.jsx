@@ -4,12 +4,11 @@ import { toast } from "sonner";
 import { archiveStory, listUserStories } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { StoryListItem } from "@/lib/types";
 
 export function PublishedPage() {
   usePageMeta("Published — Inkline Journal");
 
-  const [stories, setStories] = useState<StoryListItem[]>([]);
+  const [stories, setStories] = useState([]);
 
   useEffect(() => {
     listUserStories("published")
@@ -17,7 +16,7 @@ export function PublishedPage() {
       .catch((error) => toast.error(error instanceof Error ? error.message : "Could not load published stories."));
   }, []);
 
-  async function handleArchive(id: string) {
+  async function handleArchive(id) {
     try {
       await archiveStory(id);
       setStories((current) => current.filter((story) => story.id !== id));

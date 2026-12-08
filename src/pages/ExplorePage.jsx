@@ -5,7 +5,6 @@ import { StoryCard } from "@/components/marketing/StoryCard";
 import { listPublicStories } from "@/lib/api";
 import { themeCatalog } from "@/lib/theme-catalog";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { StoryPreview } from "@/lib/types";
 
 const themeFilters = ["all", ...themeCatalog.map((theme) => theme.slug)];
 
@@ -15,7 +14,7 @@ export function ExplorePage() {
     "Read personal stories about grief, family, identity, healing, migration, first love, and the moments that shape us.",
   );
 
-  const [stories, setStories] = useState<StoryPreview[]>([]);
+  const [stories, setStories] = useState([]);
   const [filter, setFilter] = useState("all");
 
   useEffect(() => {

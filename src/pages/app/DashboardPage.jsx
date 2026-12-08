@@ -5,13 +5,12 @@ import { toast } from "sonner";
 import { createStory, getDashboardData } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { DashboardData, Prompt } from "@/lib/types";
 
 export function DashboardPage() {
   usePageMeta("Your journal — Inkline Journal");
 
   const navigate = useNavigate();
-  const [data, setData] = useState<DashboardData>({
+  const [data, setData] = useState({
     drafts: [],
     published: [],
     prompts: [],
@@ -24,7 +23,7 @@ export function DashboardPage() {
       .catch((error) => toast.error(error instanceof Error ? error.message : "Could not load your journal."));
   }, []);
 
-  async function startFromPrompt(prompt: Prompt | null) {
+  async function startFromPrompt(prompt) {
     try {
       const response = await createStory({ promptId: prompt?.id ?? null });
       navigate(`/app/write/${response.storyId}`);

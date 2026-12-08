@@ -3,7 +3,7 @@
 This app is set up to run as a single container on Cloud Run:
 
 - Vite builds the client into `dist/client`
-- TypeScript builds the server into `dist/server/server`
+- Node.js runs the server directly from `server/index.js`
 - Express serves the built client in production
 - Postgres connections go to Neon through `DATABASE_URL`
 

@@ -4,12 +4,11 @@ import { toast } from "sonner";
 import { deleteStory, listUserStories, restoreStory } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { StoryListItem } from "@/lib/types";
 
 export function ArchivePage() {
   usePageMeta("Archive — Inkline Journal");
 
-  const [stories, setStories] = useState<StoryListItem[]>([]);
+  const [stories, setStories] = useState([]);
 
   useEffect(() => {
     listUserStories("archived")
@@ -17,7 +16,7 @@ export function ArchivePage() {
       .catch((error) => toast.error(error instanceof Error ? error.message : "Could not load your archive."));
   }, []);
 
-  async function handleRestore(id: string) {
+  async function handleRestore(id) {
     try {
       await restoreStory(id);
       setStories((current) => current.filter((story) => story.id !== id));
@@ -27,7 +26,7 @@ export function ArchivePage() {
     }
   }
 
-  async function handleDelete(id: string) {
+  async function handleDelete(id) {
     try {
       await deleteStory(id);
       setStories((current) => current.filter((story) => story.id !== id));

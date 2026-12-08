@@ -5,12 +5,11 @@ import { toast } from "sonner";
 import { listUserStories } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { StoryListItem } from "@/lib/types";
 
 export function DraftsPage() {
   usePageMeta("Drafts — Inkline Journal");
 
-  const [stories, setStories] = useState<StoryListItem[]>([]);
+  const [stories, setStories] = useState([]);
 
   useEffect(() => {
     listUserStories("draft")

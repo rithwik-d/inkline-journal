@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { MarketingLayout } from "@/components/marketing/MarketingLayout";
@@ -7,15 +7,14 @@ import { addComment, deleteComment, getPublicStory, removeStoryFromReadingList, 
 import { formatDate } from "@/lib/format";
 import { useAuth } from "@/lib/use-auth";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { Comment, StoryDetail, StoryPreview } from "@/lib/types";
 
 export function StoryPage() {
   const { slug = "" } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [story, setStory] = useState<StoryDetail | null>(null);
-  const [comments, setComments] = useState<Comment[]>([]);
-  const [related, setRelated] = useState<StoryPreview[]>([]);
+  const [story, setStory] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [related, setRelated] = useState([]);
   const [commentBody, setCommentBody] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -69,7 +68,7 @@ export function StoryPage() {
     }
   }
 
-  async function handleCommentSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleCommentSubmit(event) {
     event.preventDefault();
     if (!story || story.source !== "real" || !story.allowComments || !commentBody.trim()) {
       return;
@@ -85,7 +84,7 @@ export function StoryPage() {
     }
   }
 
-  async function handleDeleteComment(commentId: string) {
+  async function handleDeleteComment(commentId) {
     try {
       await deleteComment(commentId);
       setComments((current) => current.filter((comment) => comment.id !== commentId));
