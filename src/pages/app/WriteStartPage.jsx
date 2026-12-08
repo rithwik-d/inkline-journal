@@ -4,13 +4,12 @@ import { PenLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { createStory, listPrompts } from "@/lib/api";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { Prompt } from "@/lib/types";
 
 export function WriteStartPage() {
   usePageMeta("Begin a story — Inkline Journal");
 
   const navigate = useNavigate();
-  const [prompts, setPrompts] = useState<Prompt[]>([]);
+  const [prompts, setPrompts] = useState([]);
   const [filter, setFilter] = useState("all");
 
   useEffect(() => {
@@ -20,7 +19,7 @@ export function WriteStartPage() {
   }, []);
 
   const themes = useMemo(
-    () => Array.from(new Set(prompts.map((prompt) => prompt.suggestedTheme).filter(Boolean))) as string[],
+    () => Array.from(new Set(prompts.map((prompt) => prompt.suggestedTheme).filter(Boolean))),
     [prompts],
   );
   const filteredPrompts = useMemo(
@@ -28,7 +27,7 @@ export function WriteStartPage() {
     [filter, prompts],
   );
 
-  async function startStory(prompt: Prompt | null) {
+  async function startStory(prompt) {
     try {
       const response = await createStory({ promptId: prompt?.id ?? null });
       navigate(`/app/write/${response.storyId}`);

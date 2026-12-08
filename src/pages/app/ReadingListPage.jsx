@@ -3,12 +3,11 @@ import { toast } from "sonner";
 import { StoryCard } from "@/components/marketing/StoryCard";
 import { getReadingList, removeStoryFromReadingList } from "@/lib/api";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { StoryPreview } from "@/lib/types";
 
 export function ReadingListPage() {
   usePageMeta("Reading list — Inkline Journal");
 
-  const [stories, setStories] = useState<StoryPreview[]>([]);
+  const [stories, setStories] = useState([]);
 
   useEffect(() => {
     getReadingList()
@@ -16,7 +15,7 @@ export function ReadingListPage() {
       .catch((error) => toast.error(error instanceof Error ? error.message : "Could not load your reading list."));
   }, []);
 
-  async function handleRemove(storyId?: string) {
+  async function handleRemove(storyId) {
     if (!storyId) {
       return;
     }

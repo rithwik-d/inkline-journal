@@ -4,10 +4,9 @@ import { MarketingLayout } from "@/components/marketing/MarketingLayout";
 import { listThemes } from "@/lib/api";
 import { themeFallbackList } from "@/lib/theme-catalog";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { Theme } from "@/lib/types";
 
 export function ThemesPage() {
-  const [themes, setThemes] = useState<Theme[]>(themeFallbackList);
+  const [themes, setThemes] = useState(themeFallbackList);
 
   usePageMeta(
     "Life themes — Inkline Journal",

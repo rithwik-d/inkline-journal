@@ -1,16 +1,7 @@
 import { Link } from "react-router-dom";
 import { formatDate } from "@/lib/format";
-import type { StoryPreview } from "@/lib/types";
 
-type Variant = "feature" | "default" | "compact";
-
-export function StoryCard({
-  story,
-  variant = "default",
-}: {
-  story: StoryPreview;
-  variant?: Variant;
-}) {
+export function StoryCard({ story, variant = "default" }) {
   const isFeature = variant === "feature";
 
   return (

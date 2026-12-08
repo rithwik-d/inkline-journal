@@ -4,7 +4,6 @@ import { MarketingLayout } from "@/components/marketing/MarketingLayout";
 import { StoryCard } from "@/components/marketing/StoryCard";
 import { listPublicStories } from "@/lib/api";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { StoryPreview } from "@/lib/types";
 
 export function FeaturedPage() {
   usePageMeta(
@@ -12,7 +11,7 @@ export function FeaturedPage() {
     "Editor's picks and the story of the week from the Inkline Journal community.",
   );
 
-  const [stories, setStories] = useState<StoryPreview[]>([]);
+  const [stories, setStories] = useState([]);
 
   useEffect(() => {
     listPublicStories(9)

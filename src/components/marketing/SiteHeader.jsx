@@ -6,7 +6,7 @@ const navLinks = [
   { to: "/themes", label: "Themes" },
   { to: "/featured", label: "Featured" },
   { to: "/about", label: "About" },
-] as const;
+];
 
 export function SiteHeader() {
   const { user } = useAuth();

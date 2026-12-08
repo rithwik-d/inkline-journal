@@ -1,8 +1,7 @@
-import type { ReactNode } from "react";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 
-export function MarketingLayout({ children }: { children: ReactNode }) {
+export function MarketingLayout({ children }) {
   return (
     <div className="min-h-screen flex flex-col">
       <SiteHeader />

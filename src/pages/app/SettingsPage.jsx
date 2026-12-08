@@ -1,14 +1,12 @@
-import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getProfile, updateProfile } from "@/lib/api";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { User } from "@/lib/types";
 
 export function SettingsPage() {
   usePageMeta("Settings — Inkline Journal");
 
-  const [profile, setProfile] = useState<User | null>(null);
+  const [profile, setProfile] = useState(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -77,7 +75,7 @@ export function SettingsPage() {
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, children }) {
   return (
     <div>
       <div className="eyebrow mb-2">{label}</div>

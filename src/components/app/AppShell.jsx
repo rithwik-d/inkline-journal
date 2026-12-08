@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Home,
@@ -13,7 +12,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/use-auth";
 
-const nav: Array<{ to: string; label: string; icon: typeof Home; exact?: boolean }> = [
+const nav = [
   { to: "/app", label: "Home", icon: Home, exact: true },
   { to: "/app/drafts", label: "Drafts", icon: FileText },
   { to: "/app/published", label: "Published", icon: BookOpen },
@@ -23,7 +22,7 @@ const nav: Array<{ to: string; label: string; icon: typeof Home; exact?: boolean
   { to: "/app/settings", label: "Settings", icon: Settings },
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children }) {
   const { pathname } = useLocation();
   const { user, logOut } = useAuth();
   const navigate = useNavigate();

@@ -5,7 +5,6 @@ import { StoryCard } from "@/components/marketing/StoryCard";
 import { listPublicStories, listThemes } from "@/lib/api";
 import { themeFallbackList } from "@/lib/theme-catalog";
 import { usePageMeta } from "@/lib/use-page-meta";
-import type { StoryPreview, Theme } from "@/lib/types";
 
 export function HomePage() {
   usePageMeta(
@@ -13,16 +12,16 @@ export function HomePage() {
     "A quiet, story-first place for personal writing. Read real stories about grief, family, identity, healing, and the moments that quietly shape who we become.",
   );
 
-  const [realStories, setRealStories] = useState<StoryPreview[]>([]);
-  const [themes, setThemes] = useState<Theme[]>(themeFallbackList);
-  const [stats, setStats] = useState<Array<{ n: string; l: string }>>([
+  const [realStories, setRealStories] = useState([]);
+  const [themes, setThemes] = useState(themeFallbackList);
+  const [stats, setStats] = useState([
     { n: "127", l: "stories shared this month" },
     { n: "42", l: "writers this week" },
     { n: "10", l: "active life themes" },
     { n: "8,300", l: "minutes spent reading" },
   ]);
   const [storyOfWeekIndex, setStoryOfWeekIndex] = useState(0);
-  const [incomingStory, setIncomingStory] = useState<StoryPreview | null>(null);
+  const [incomingStory, setIncomingStory] = useState(null);
   const [isTransitioningStory, setIsTransitioningStory] = useState(false);
   const storyOfWeekIndexRef = useRef(0);
 
@@ -335,9 +334,6 @@ export function HomePage() {
 function StorySpotlightMedia({
   story,
   state,
-}: {
-  story: StoryPreview;
-  state: "idle" | "enter" | "exit";
 }) {
   return (
     <div
@@ -359,9 +355,6 @@ function StorySpotlightMedia({
 function StorySpotlightCopy({
   story,
   state,
-}: {
-  story: StoryPreview;
-  state: "idle" | "enter" | "exit";
 }) {
   return (
     <div className={`story-spotlight-copy story-spotlight-copy--${state}`}>
